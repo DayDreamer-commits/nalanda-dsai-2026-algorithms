@@ -1,7 +1,10 @@
-"""Red-Black Tree — Step-by-Step Classroom Debugger Demo.
+"""Red-Black Tree — Classroom Debugger Teaching Script.
 
-Demonstrates Red/Black coloring, sentinel NIL leaf, Left/Right rotations,
-and all 3 fixup cases (Red Uncle recolor, Triangle rotation, Line rotation).
+How to present in class:
+  1. Run with `F5` in VS Code / PyCharm, OR run `python3 red_black_tree.py`.
+  2. Execution STOPS at `breakpoint()` whenever a Red-Red violation is fixed.
+  3. Inspect `k.key`, `k.parent.key`, `uncle.key`, `uncle.color`, and `grandparent.key`.
+  4. To run without stopping: `PYTHONBREAKPOINT=0 python3 red_black_tree.py`
 """
 
 RED = "RED"
@@ -9,10 +12,11 @@ BLACK = "BLACK"
 
 
 class RBNode:
-    """Represents a node in a Red-Black Tree."""
+    """Represents a node in a Red-Black Tree with an explicit parent pointer."""
 
     def __init__(self, key: int, color: str = RED) -> None:
         self.key: int = key
+        # New nodes are always inserted as RED to avoid violating Black-Height!
         self.color: str = color
         self.left: "RBNode | None" = None
         self.right: "RBNode | None" = None
@@ -20,23 +24,24 @@ class RBNode:
 
 
 class RedBlackTree:
-    """Red-Black Tree using an explicit NIL sentinel node."""
+    """Self-balancing Red-Black Tree using a shared BLACK NIL sentinel."""
 
     def __init__(self) -> None:
-        # Create a shared BLACK sentinel node to represent all external leaves.
+        # Shared sentinel leaf: simplifies code because NIL.color is always BLACK.
         self.NIL = RBNode(key=0, color=BLACK)
         self.root: RBNode = self.NIL
 
     def left_rotate(self, x: RBNode) -> None:
-        """Rotate subtree left around node x."""
+        """Rotate left around `x` while updating parent pointers in both directions."""
         print(f"    [LEFT ROTATE] around {x.key}")
+        # `y` is x's right child and will rise to replace `x`.
         y = x.right
-        # Turn y's left subtree into x's right subtree.
+        # Move y's left subtree (`T2`) to x's right slot.
         x.right = y.left
         if y.left != self.NIL:
             y.left.parent = x
 
-        # Link x's parent to y.
+        # Connect `y` to `x`'s former parent.
         y.parent = x.parent
         if x.parent == self.NIL:
             self.root = y
@@ -45,20 +50,21 @@ class RedBlackTree:
         else:
             x.parent.right = y
 
-        # Put x on y's left.
+        # Make `x` the left child of `y`.
         y.left = x
         x.parent = y
 
     def right_rotate(self, y: RBNode) -> None:
-        """Rotate subtree right around node y."""
+        """Rotate right around `y` while updating parent pointers in both directions."""
         print(f"    [RIGHT ROTATE] around {y.key}")
+        # `x` is y's left child and will rise to replace `y`.
         x = y.left
-        # Turn x's right subtree into y's left subtree.
+        # Move x's right subtree (`T2`) to y's left slot.
         y.left = x.right
         if x.right != self.NIL:
             x.right.parent = y
 
-        # Link y's parent to x.
+        # Connect `x` to `y`'s former parent.
         x.parent = y.parent
         if y.parent == self.NIL:
             self.root = x
@@ -67,18 +73,18 @@ class RedBlackTree:
         else:
             y.parent.left = x
 
-        # Put y on x's right.
+        # Make `y` the right child of `x`.
         x.right = y
         y.parent = x
 
     def insert(self, key: int) -> None:
-        """Insert a new RED node and repair any Red-Black violations."""
+        """Insert a new RED node using BST rules, then repair Red-Black invariants."""
         print(f"\n[INSERT] key = {key} (colored RED)")
         new_node = RBNode(key=key, color=RED)
         new_node.left = self.NIL
         new_node.right = self.NIL
 
-        # Step 1: Standard BST insert using parent pointer.
+        # Step 1: Standard iterative BST insertion tracking `parent`.
         parent = self.NIL
         current = self.root
         while current != self.NIL:
@@ -102,36 +108,41 @@ class RedBlackTree:
             parent.right = new_node
             print(f"  Attached {key} as RIGHT child of {parent.key}")
 
-        # Step 2: Fix any Red-Red violation.
+        # Step 2: Repair any Red-Red violation (a RED node with a RED parent).
         self._fix_insert(new_node)
 
     def _fix_insert(self, k: RBNode) -> None:
-        """Restore Red-Black properties after insertion."""
+        """Fix Red-Red violations using Recoloring (Case 1) or Rotations (Cases 2 & 3)."""
         while k.parent.color == RED:
             grandparent = k.parent.parent
+            # STOP HERE FOR CLASS: Red-Red violation detected! Inspect `k`, `k.parent`, `grandparent`.
+            breakpoint()
+
             # Branch A: Parent is the LEFT child of grandparent.
             if k.parent == grandparent.left:
                 uncle = grandparent.right
                 if uncle.color == RED:
-                    # Case 1: Uncle is RED -> recolor parent, uncle, and grandparent.
+                    # Case 1: Uncle is RED -> flip colors of parent, uncle, and grandparent.
                     print(f"  Case 1 (Red Uncle {uncle.key}): Recolor {k.parent.key}->B, {uncle.key}->B, {grandparent.key}->R")
                     k.parent.color = BLACK
                     uncle.color = BLACK
                     grandparent.color = RED
+                    # Move `k` up to grandparent to verify no new Red-Red violation was pushed upward.
                     k = grandparent
                 else:
-                    # Case 2: Uncle is BLACK and k is RIGHT child (Triangle) -> Left rotate parent.
+                    # Case 2: Uncle is BLACK & `k` is RIGHT child (Triangle shape) -> Left rotate parent.
                     if k == k.parent.right:
                         print(f"  Case 2 (Triangle at {k.key}): Left rotate parent {k.parent.key}")
                         k = k.parent
                         self.left_rotate(k)
                         grandparent = k.parent.parent
-                    # Case 3: Uncle is BLACK and k is LEFT child (Line) -> Recolor & Right rotate grandparent.
+                    # Case 3: Uncle is BLACK & `k` is LEFT child (Line shape) -> Recolor & Right rotate grandparent.
                     print(f"  Case 3 (Line at {k.key}): Recolor {k.parent.key}->B, {grandparent.key}->R, Right rotate {grandparent.key}")
                     k.parent.color = BLACK
                     grandparent.color = RED
                     self.right_rotate(grandparent)
-            # Branch B: Parent is the RIGHT child of grandparent (mirror of Branch A).
+
+            # Branch B: Parent is the RIGHT child of grandparent (exact mirror of Branch A).
             else:
                 uncle = grandparent.left
                 if uncle.color == RED:
@@ -160,7 +171,7 @@ class RedBlackTree:
         self.root.color = BLACK
 
     def print_tree(self, node: RBNode | None = None, prefix: str = "", is_left: bool = True, is_root: bool = True) -> None:
-        """Display the tree with [R]/[B] color tags."""
+        """Display the tree with [R] / [B] color tags."""
         if is_root:
             node = self.root
             print("\n--- Current Red-Black Tree ---")
@@ -180,6 +191,7 @@ class RedBlackTree:
 
 def main() -> None:
     rbt = RedBlackTree()
+    # Inserts 7 keys that exercise root rule, Case 1 (Red Uncle), Case 2 (Triangle), and Case 3 (Line).
     for key in [10, 20, 30, 15, 25, 5, 1]:
         rbt.insert(key)
         rbt.print_tree()

@@ -1,7 +1,10 @@
-"""All-Pairs Shortest Path (APSP) & Floyd-Warshall Algorithm — Classroom Debugger Demo.
+"""All-Pairs Shortest Path (APSP) & Floyd-Warshall Algorithm — Classroom Debugger Script.
 
-Computes shortest paths between EVERY pair of vertices (i, j) in O(V^3) time
-by progressively allowing intermediate vertices k = 0, 1, ..., V-1.
+How to present in class:
+  1. Run with `F5` in VS Code / PyCharm, OR run `python3 floyd_warshall.py`.
+  2. Execution STOPS at `breakpoint()` after each intermediate vertex `k` completes.
+  3. Watch `dist` and `next_hop` matrices evolve in O(V^3) time.
+  4. To run without stopping: `PYTHONBREAKPOINT=0 python3 floyd_warshall.py`
 """
 
 import math
@@ -11,18 +14,20 @@ def floyd_warshall(
     vertices: list[str],
     edges: list[tuple[str, str, int]],
 ) -> tuple[list[list[float]], list[list[int | None]], bool]:
-    """Run Floyd-Warshall APSP and return (dist_matrix, next_hop_matrix, has_neg_cycle)."""
+    """Compute shortest paths between ALL pairs (i, j) using Dynamic Programming."""
     n = len(vertices)
     idx = {v: i for i, v in enumerate(vertices)}
 
-    # Step 1: Initialize distance matrix (0 on diagonal, inf elsewhere) and next_hop matrix.
+    # Step 1: Initialize `dist[i][j]` and `next_hop[i][j]` (for path reconstruction).
     dist: list[list[float]] = [[math.inf] * n for _ in range(n)]
     next_hop: list[list[int | None]] = [[None] * n for _ in range(n)]
 
+    # Distance from any vertex to itself is 0.
     for i in range(n):
         dist[i][i] = 0
         next_hop[i][i] = i
 
+    # Fill direct edge weights.
     for u, v, w in edges:
         i, j = idx[u], idx[v]
         dist[i][j] = w
@@ -30,13 +35,16 @@ def floyd_warshall(
 
     print_matrix(vertices, dist, "Initial Distance Matrix (k = none)")
 
-    # Step 2: Dynamic Programming — test each vertex k as an intermediate node.
+    # Step 2: Dynamic Programming recurrence:
+    # dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
+    # Outer loop MUST be `k` (the intermediate vertex)!
     for k in range(n):
         k_name = vertices[k]
         print(f"\n[FLOYD-WARSHALL] Allowing intermediate vertex k = '{k_name}'")
 
         for i in range(n):
             for j in range(n):
+                # Skip if either leg `i -> k` or `k -> j` is unreachable.
                 if dist[i][k] == math.inf or dist[k][j] == math.inf:
                     continue
 
@@ -44,12 +52,15 @@ def floyd_warshall(
                 if via_k < dist[i][j]:
                     old_val = dist[i][j]
                     dist[i][j] = via_k
+                    # To go from i to j via k, first step is the same as i to k.
                     next_hop[i][j] = next_hop[i][k]
                     print(f"  UPDATE {vertices[i]}->{vertices[j]} via {k_name}: {old_val} -> {via_k}")
 
         print_matrix(vertices, dist, f"Matrix after k = '{k_name}'")
+        # STOP HERE FOR CLASS: Inspect `dist` and `next_hop` after allowing intermediate `k_name`.
+        breakpoint()
 
-    # Step 3: Check diagonal for negative-weight cycles (dist[i][i] < 0).
+    # Step 3: If any diagonal entry `dist[i][i] < 0`, a negative-weight cycle exists.
     has_neg_cycle = any(dist[i][i] < 0 for i in range(n))
     if has_neg_cycle:
         print("\n[ALERT] Negative-weight cycle detected on matrix diagonal!")
@@ -60,7 +71,7 @@ def floyd_warshall(
 
 
 def reconstruct_path(vertices: list[str], next_hop: list[list[int | None]], u_idx: int, v_idx: int) -> list[str]:
-    """Reconstruct shortest path between u_idx and v_idx from next_hop matrix."""
+    """Follow `next_hop` pointers from `u_idx` until reaching `v_idx`."""
     if next_hop[u_idx][v_idx] is None:
         return []
     path = [vertices[u_idx]]
@@ -72,7 +83,7 @@ def reconstruct_path(vertices: list[str], next_hop: list[list[int | None]], u_id
 
 
 def print_matrix(vertices: list[str], matrix: list[list[float]], title: str) -> None:
-    """Pretty-print the V x V distance matrix."""
+    """Pretty-print the V x V distance matrix for classroom viewing."""
     print(f"\n--- {title} ---")
     header = "     " + " ".join(f"{v:>5}" for v in vertices)
     print(header)

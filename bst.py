@@ -1,7 +1,10 @@
-"""Binary Search Tree (BST) — Step-by-Step Classroom Debugger Demo.
+"""Binary Search Tree (BST) — Classroom Debugger Teaching Script.
 
-Run with a debugger (VS Code F5 / pdb) and set a breakpoint on `main()`.
-Step into (`F11`) `insert`, `search`, and `delete` to watch `current` move.
+How to present in class:
+  1. Run with `F5` in VS Code / PyCharm, OR run `python3 bst.py` in terminal.
+  2. Execution automatically STOPS at each `breakpoint()` line.
+  3. Inspect `current.key`, `parent.key`, and `self.root` in the Variables pane.
+  4. To run without stopping (for quick testing): `PYTHONBREAKPOINT=0 python3 bst.py`
 """
 
 
@@ -9,54 +12,57 @@ class BSTNode:
     """Represents a single node in the Binary Search Tree."""
 
     def __init__(self, key: int) -> None:
-        # Store the integer value used for ordering.
+        # The integer value stored in this node; all ordering comparisons use this key.
         self.key: int = key
-        # Point to the left child (all keys < self.key).
+        # Reference to the left child subtree (every key inside left MUST be < self.key).
         self.left: "BSTNode | None" = None
-        # Point to the right child (all keys > self.key).
+        # Reference to the right child subtree (every key inside right MUST be > self.key).
         self.right: "BSTNode | None" = None
 
 
 class BinarySearchTree:
-    """Manages BST insert, search, delete, and ASCII visualization."""
+    """Manages BST insert, search, delete, and ASCII tree visualization."""
 
     def __init__(self) -> None:
-        # Start with an empty tree (root is None).
+        # Initially the tree has no nodes, so root points to None.
         self.root: BSTNode | None = None
 
     def insert(self, key: int) -> None:
-        """Insert a key into the BST and print each comparison step."""
+        """Insert a key into the BST while maintaining the BST ordering invariant."""
         print(f"\n[INSERT] Starting insertion of key = {key}")
-        # Create the new node before finding its position.
+        # Allocate the new node in memory before we search for its home.
         new_node = BSTNode(key)
 
-        # Case 1: If the tree is empty, new_node becomes the root.
+        # Base Case: If the tree is empty, this new node becomes the root.
         if self.root is None:
             self.root = new_node
             print(f"  Tree was empty. Set root = {key}")
+            # STOP HERE FOR CLASS: Show students that `self.root` now points to `new_node`.
+            breakpoint()
             return
 
-        # Start traversal at the root node.
+        # `current` walks down the tree; `parent` remembers the last valid node above `current`.
         current = self.root
         parent = None
 
-        # Walk down the tree until we hit a None child slot.
+        # Loop until `current` falls off the tree into an empty (`None`) child slot.
         while current is not None:
+            # Save `current` as `parent` before moving down one level.
             parent = current
             if key < current.key:
-                # Key is smaller: move to the left subtree.
+                # Rule: Smaller keys always go to the LEFT subtree.
                 print(f"  Compare {key} < {current.key} -> go LEFT")
                 current = current.left
             elif key > current.key:
-                # Key is larger: move to the right subtree.
+                # Rule: Larger keys always go to the RIGHT subtree.
                 print(f"  Compare {key} > {current.key} -> go RIGHT")
                 current = current.right
             else:
-                # Duplicate key found: do not insert again.
+                # Standard BST does not store duplicate keys; abort insertion.
                 print(f"  Duplicate key {key} found. Stop.")
                 return
 
-        # Attach new_node to the left or right of parent.
+        # `current` is now None, and `parent` is the leaf/node where we attach `new_node`.
         if key < parent.key:
             parent.left = new_node
             print(f"  Attached {key} as LEFT child of {parent.key}")
@@ -65,39 +71,48 @@ class BinarySearchTree:
             print(f"  Attached {key} as RIGHT child of {parent.key}")
 
     def search(self, key: int) -> BSTNode | None:
-        """Search for a key and return the matching node or None."""
+        """Search for `key` in O(h) time, where h is the height of the tree."""
         print(f"\n[SEARCH] Looking for key = {key}")
+        # Always start searching from the root.
         current = self.root
         step = 1
 
+        # Keep descending while there are nodes left to inspect.
         while current is not None:
             print(f"  Step {step}: Visiting node {current.key}")
             if key == current.key:
+                # Exact match found! Return the node reference.
                 print(f"  FOUND {key} at step {step}")
+                # STOP HERE FOR CLASS: Show `current` holds the found node and how few steps it took.
+                breakpoint()
                 return current
             elif key < current.key:
+                # Target is smaller: discard the entire right half and move left.
                 print(f"  {key} < {current.key} -> go LEFT")
                 current = current.left
             else:
+                # Target is larger: discard the entire left half and move right.
                 print(f"  {key} > {current.key} -> go RIGHT")
                 current = current.right
             step += 1
 
+        # If we reach None, the key does not exist anywhere in the tree.
         print(f"  NOT FOUND: reached None after {step - 1} steps")
         return None
 
     def delete(self, key: int) -> None:
-        """Delete a key from the BST while preserving the BST property."""
+        """Delete `key` from the BST and re-link the modified subtree."""
         print(f"\n[DELETE] Removing key = {key}")
+        # Assign the returned subtree root back to `self.root` (handles deleting the root itself).
         self.root = self._delete_recursive(self.root, key)
 
     def _delete_recursive(self, node: BSTNode | None, key: int) -> BSTNode | None:
-        # Base case: key does not exist in this subtree.
+        # Base case: reached an empty branch, so key is not in the tree.
         if node is None:
             print(f"  Reached None; key {key} not found.")
             return None
 
-        # Step 1: Locate the node to delete.
+        # Phase 1: Walk down recursively until we locate the node with `node.key == key`.
         if key < node.key:
             print(f"  {key} < {node.key} -> recurse LEFT")
             node.left = self._delete_recursive(node.left, key)
@@ -107,35 +122,41 @@ class BinarySearchTree:
             node.right = self._delete_recursive(node.right, key)
             return node
 
-        # Step 2: Node found (node.key == key). Handle 3 cases:
-        # Case A: Leaf node or only right child.
+        # Phase 2: We found the target node (`node.key == key`).
+        # STOP HERE FOR CLASS: Inspect `node.left` and `node.right` to see which deletion case applies.
+        breakpoint()
+
+        # Case 1: Node has NO left child (covers leaf nodes too, because right is also None).
         if node.left is None:
             print(f"  Node {key} has no left child -> replace with right child")
             return node.right
 
-        # Case B: Only left child.
+        # Case 2: Node has NO right child (only a left child exists).
         if node.right is None:
             print(f"  Node {key} has no right child -> replace with left child")
             return node.left
 
-        # Case C: Two children -> find inorder successor (smallest in right subtree).
+        # Case 3: Node has TWO children.
+        # Find the smallest key in the right subtree (the Inorder Successor).
+        # Why? It is guaranteed to be > everything in `node.left` and < everything else in `node.right`.
         successor = self._min_node(node.right)
         print(f"  Node {key} has 2 children -> inorder successor is {successor.key}")
-        # Copy successor's key into current node.
+        # Overwrite current node's key with the successor's key.
         node.key = successor.key
-        # Delete the duplicate successor from the right subtree.
+        # Delete the duplicate successor node from the right subtree (guaranteed Case 1 or 2).
         node.right = self._delete_recursive(node.right, successor.key)
         return node
 
     def _min_node(self, node: BSTNode) -> BSTNode:
-        # Keep moving left until there is no smaller node.
+        """Return the leftmost (minimum-key) node in a non-empty subtree."""
         current = node
+        # Keep following `.left` until there is no smaller child.
         while current.left is not None:
             current = current.left
         return current
 
     def print_tree(self, node: BSTNode | None = None, prefix: str = "", is_left: bool = True, is_root: bool = True) -> None:
-        """Print the tree sideways so students can inspect structure."""
+        """Print the tree sideways so students can inspect parent-child links."""
         if is_root:
             node = self.root
             print("\n--- Current BST ---")
@@ -163,7 +184,7 @@ def main() -> None:
     bst.search(40)
     bst.search(99)
 
-    # Delete a leaf (20), a 1-child/2-child node (50 root).
+    # Delete a leaf (20), then delete the 2-child root (50).
     bst.delete(20)
     bst.print_tree()
 

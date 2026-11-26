@@ -1,64 +1,74 @@
-"""Directed and Undirected Graph — Step-by-Step Classroom Debugger Demo.
+"""Directed and Undirected Graph — Classroom Debugger Teaching Script.
 
-Demonstrates how edges behave differently in an Undirected Graph (symmetric)
-versus a Directed Graph (one-way), using both Adjacency List and Matrix.
+How to present in class:
+  1. Run with `F5` in VS Code / PyCharm, OR run `python3 directed_undirected_graph.py`.
+  2. Execution STOPS at `breakpoint()` to compare Undirected vs Directed edges & BFS.
+  3. Inspect `self.adj_list`, `self.adj_matrix`, `queue`, and `visited`.
+  4. To run without stopping: `PYTHONBREAKPOINT=0 python3 directed_undirected_graph.py`
 """
 
 from collections import deque
 
 
 class Graph:
-    """Supports both directed and undirected weighted/unweighted graphs."""
+    """Represents either a Directed or Undirected graph using List + Matrix."""
 
     def __init__(self, vertices: list[str], directed: bool = False) -> None:
         self.vertices: list[str] = vertices
+        # Flag controlling whether edges are one-way (True) or two-way (False).
         self.directed: bool = directed
-        # Map each vertex name to an integer index for matrix representation.
+        # Map vertex labels ("A", "B", ...) to row/column indices (0, 1, ...).
         self.index_map: dict[str, int] = {v: i for i, v in enumerate(vertices)}
-        # Adjacency List: vertex -> list of (neighbor, weight).
+        # Adjacency List: space O(V + E), fast for iterating neighbors.
         self.adj_list: dict[str, list[tuple[str, int]]] = {v: [] for v in vertices}
-        # Adjacency Matrix: n x n grid initialized to 0 (no edge).
+        # Adjacency Matrix: space O(V^2), O(1) edge lookup.
         n = len(vertices)
         self.adj_matrix: list[list[int]] = [[0] * n for _ in range(n)]
 
     def add_edge(self, u: str, v: str, weight: int = 1) -> None:
-        """Add an edge u -> v (and v -> u if the graph is undirected)."""
+        """Add edge `u -> v`, and also `v -> u` if the graph is undirected."""
         i = self.index_map[u]
         j = self.index_map[v]
 
-        # Always add the forward edge u -> v.
+        # Record forward direction u -> v in both representations.
         self.adj_list[u].append((v, weight))
         self.adj_matrix[i][j] = weight
 
         if self.directed:
+            # Directed graph: ONLY u -> v exists; v cannot travel back to u unless added.
             print(f"  [DIRECTED] Added one-way edge {u} -> {v} (w={weight})")
         else:
-            # Undirected graph: mirror the edge v -> u.
+            # Undirected graph: mirror the edge so matrix[i][j] == matrix[j][i].
             self.adj_list[v].append((u, weight))
             self.adj_matrix[j][i] = weight
             print(f"  [UNDIRECTED] Added symmetric edge {u} <-> {v} (w={weight})")
 
     def print_degrees(self) -> None:
-        """Print degree (undirected) or in-degree / out-degree (directed)."""
+        """Show degree (undirected) vs in-degree / out-degree (directed)."""
         print("\n--- Vertex Degrees ---")
         for v in self.vertices:
             if not self.directed:
+                # Undirected degree = total incident edges.
                 deg = len(self.adj_list[v])
                 print(f"  {v}: degree = {deg}")
             else:
+                # Out-degree = outgoing edges from `v` (length of its adj_list).
                 out_deg = len(self.adj_list[v])
+                # In-degree = incoming edges to `v` (non-zero entries in column `v`).
                 col = self.index_map[v]
                 in_deg = sum(1 for row in self.adj_matrix if row[col] != 0)
                 print(f"  {v}: in-degree = {in_deg}, out-degree = {out_deg}")
 
     def bfs(self, start: str) -> list[str]:
-        """Run Breadth-First Search from `start`, printing every queue step."""
+        """Breadth-First Search (level-by-level traversal) from `start`."""
         print(f"\n[BFS] Starting from '{start}' (directed={self.directed})")
+        # Mark `start` visited immediately when enqueueing so it is never enqueued twice.
         visited: set[str] = {start}
         queue: deque[str] = deque([start])
         order: list[str] = []
 
         while queue:
+            # Pop from the LEFT (FIFO) to visit closer nodes before farther ones.
             current = queue.popleft()
             order.append(current)
             print(f"  Visit '{current}' | queue={list(queue)}")
@@ -73,7 +83,7 @@ class Graph:
         return order
 
     def print_representations(self) -> None:
-        """Display both Adjacency List and Adjacency Matrix."""
+        """Print both Adjacency List and Adjacency Matrix side by side."""
         kind = "Directed" if self.directed else "Undirected"
         print(f"\n=== {kind} Graph Representations ===")
         print("Adjacency List:")
@@ -96,7 +106,9 @@ def main() -> None:
         ug.add_edge(u, v, w)
     ug.print_representations()
     ug.print_degrees()
-    ug.bfs("D")  # From D, undirected graph can reach A, B, C.
+    # STOP HERE FOR CLASS: Inspect `ug.adj_matrix` (symmetric!) before running BFS from D.
+    breakpoint()
+    ug.bfs("D")
 
     print("\n=== PART 2: DIRECTED GRAPH ===")
     dg = Graph(nodes, directed=True)
@@ -104,7 +116,9 @@ def main() -> None:
         dg.add_edge(u, v, w)
     dg.print_representations()
     dg.print_degrees()
-    dg.bfs("D")  # From D, directed graph has no outgoing edges!
+    # STOP HERE FOR CLASS: Inspect `dg.adj_matrix` (asymmetric!) and notice D has out-degree = 0.
+    breakpoint()
+    dg.bfs("D")
     dg.bfs("A")
 
 

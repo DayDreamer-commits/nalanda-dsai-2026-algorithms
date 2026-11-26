@@ -1,48 +1,53 @@
-"""B+ Tree (Order 4) — Step-by-Step Classroom Debugger Demo.
+"""B+ Tree (Order 4) — Classroom Debugger Teaching Script.
 
-Demonstrates leaf-level linked storage, leaf splitting (copying middle key up),
-and internal node splitting (pushing middle key up).
+How to present in class:
+  1. Run with `F5` in VS Code / PyCharm, OR run `python3 b_plus_tree.py`.
+  2. Execution STOPS at `breakpoint()` right before every Leaf Split and Internal Split.
+  3. Contrast Leaf Split (COPY middle key up) vs Internal Split (PUSH middle key up).
+  4. To run without stopping: `PYTHONBREAKPOINT=0 python3 b_plus_tree.py`
 """
 
 
 class BPlusNode:
-    """Represents either a leaf node or an internal routing node in a B+ Tree."""
+    """Represents either a leaf node (data) or an internal routing node (index)."""
 
     def __init__(self, is_leaf: bool = False) -> None:
+        # True for bottom-level data leaves; False for upper-level routing nodes.
         self.is_leaf: bool = is_leaf
-        # Sorted keys stored in this node.
+        # Sorted list of separator/record keys.
         self.keys: list[int] = []
-        # For internal nodes: child pointers. For leaf nodes: values (same length as keys).
+        # Internal nodes store child BPlusNode pointers; Leaf nodes store record values.
         self.children: list = []
-        # Linked-list pointer to the next leaf node for fast range scans.
+        # Singly-linked list pointer connecting all leaves left-to-right for fast range scans.
         self.next: "BPlusNode | None" = None
 
 
 class BPlusTree:
-    """B+ Tree with configurable order (max children per internal node)."""
+    """B+ Tree of order `m` (each node holds at most `m - 1` keys)."""
 
     def __init__(self, order: int = 4) -> None:
-        # Maximum number of children an internal node can have.
+        # Order = max children per internal node (here 4 -> max 3 keys per node).
         self.order: int = order
-        # Maximum keys allowed in a node before it must split.
         self.max_keys: int = order - 1
+        # Start with a single empty leaf as the root.
         self.root: BPlusNode = BPlusNode(is_leaf=True)
 
     def search(self, key: int) -> str | None:
-        """Navigate from root to leaf and return the stored value if found."""
+        """Navigate from root to the target leaf and scan its keys."""
         print(f"\n[SEARCH] key = {key}")
         current = self.root
 
-        # Walk down internal nodes until reaching a leaf.
+        # Phase 1: Descend through internal index nodes (no data values live here).
         while not current.is_leaf:
             print(f"  Internal node keys={current.keys}")
             idx = 0
+            # Advance while `key >= separator`: B+ Tree sends equal keys to the RIGHT child!
             while idx < len(current.keys) and key >= current.keys[idx]:
                 idx += 1
             print(f"  Follow child index {idx}")
             current = current.children[idx]
 
-        # Scan the leaf node keys.
+        # Phase 2: Linear/binary scan inside the leaf node.
         print(f"  Reached leaf keys={current.keys}")
         for i, k in enumerate(current.keys):
             if k == key:
@@ -53,41 +58,43 @@ class BPlusTree:
         return None
 
     def insert(self, key: int, value: str) -> None:
-        """Insert a key-value pair into the B+ Tree, splitting nodes if full."""
+        """Insert `(key, value)` and grow the tree upward if the root splits."""
         print(f"\n[INSERT] key = {key}, value = {value}")
         promoted = self._insert_recursive(self.root, key, value)
 
-        # If the root itself split, create a new root above it.
+        # If the root split, `promoted` contains `(promoted_key, right_child)`.
         if promoted is not None:
             promoted_key, right_child = promoted
             print(f"  [ROOT SPLIT] Creating new root with promoted key = {promoted_key}")
             new_root = BPlusNode(is_leaf=False)
             new_root.keys = [promoted_key]
+            # Old root becomes left child; newly split node becomes right child.
             new_root.children = [self.root, right_child]
             self.root = new_root
 
     def _insert_recursive(self, node: BPlusNode, key: int, value: str) -> tuple[int, BPlusNode] | None:
+        # Base Case: We reached a leaf node where all actual data lives.
         if node.is_leaf:
-            # Find sorted insertion index in leaf.
             idx = 0
             while idx < len(node.keys) and node.keys[idx] < key:
                 idx += 1
+            # Update in-place if key already exists.
             if idx < len(node.keys) and node.keys[idx] == key:
-                # Overwrite existing value if key already exists.
                 node.children[idx] = value
                 print(f"  Updated existing key {key} in leaf")
                 return None
 
+            # Insert key and value at the sorted position.
             node.keys.insert(idx, key)
             node.children.insert(idx, value)
             print(f"  Inserted ({key}) into leaf -> keys={node.keys}")
 
-            # Split leaf if it exceeds max_keys.
+            # Check if this leaf overflowed (`len > max_keys`).
             if len(node.keys) > self.max_keys:
                 return self._split_leaf(node)
             return None
 
-        # Internal node: find which child subtree to descend into.
+        # Recursive Case: Internal node — route to the correct child subtree.
         child_idx = 0
         while child_idx < len(node.keys) and key >= node.keys[child_idx]:
             child_idx += 1
@@ -97,39 +104,45 @@ class BPlusTree:
         if promoted is None:
             return None
 
-        # Child split: insert promoted_key and right_child into this internal node.
+        # Child split! Insert the promoted separator key and new right child pointer here.
         promoted_key, right_child = promoted
         node.keys.insert(child_idx, promoted_key)
         node.children.insert(child_idx + 1, right_child)
         print(f"  Internal node absorbed {promoted_key} -> keys={node.keys}")
 
+        # Check if this internal node also overflowed.
         if len(node.keys) > self.max_keys:
             return self._split_internal(node)
         return None
 
     def _split_leaf(self, leaf: BPlusNode) -> tuple[int, BPlusNode]:
-        """Split a full leaf and COPY the first key of the right leaf upward."""
+        """Split an overflowed leaf and COPY the split key upward."""
+        # STOP HERE FOR CLASS: Inspect `leaf.keys` (4 keys when max_keys=3) before splitting!
+        breakpoint()
         mid = len(leaf.keys) // 2
         right_leaf = BPlusNode(is_leaf=True)
 
-        # Move second half of keys and values to right_leaf.
+        # Move upper half of keys/values into `right_leaf`.
         right_leaf.keys = leaf.keys[mid:]
         right_leaf.children = leaf.children[mid:]
         leaf.keys = leaf.keys[:mid]
         leaf.children = leaf.children[:mid]
 
-        # Maintain leaf linked list for range queries.
+        # Splice `right_leaf` into the leaf linked list right after `leaf`.
         right_leaf.next = leaf.next
         leaf.next = right_leaf
 
-        # In a B+ Tree, the promoted key stays in the right leaf too!
+        # Crucial B+ Tree rule: COPY `right_leaf.keys[0]` up (it stays in the leaf too!).
         promoted_key = right_leaf.keys[0]
         print(f"  [SPLIT LEAF] left={leaf.keys}, right={right_leaf.keys}, copy up={promoted_key}")
         return promoted_key, right_leaf
 
     def _split_internal(self, node: BPlusNode) -> tuple[int, BPlusNode]:
-        """Split a full internal node and PUSH the middle key upward."""
+        """Split an overflowed internal node and PUSH the middle key upward."""
+        # STOP HERE FOR CLASS: Inspect `node.keys` and `node.children` before internal split!
+        breakpoint()
         mid = len(node.keys) // 2
+        # Unlike leaf splits, internal nodes PUSH `node.keys[mid]` up (do NOT keep a copy).
         promoted_key = node.keys[mid]
 
         right_node = BPlusNode(is_leaf=False)
@@ -143,7 +156,7 @@ class BPlusTree:
         return promoted_key, right_node
 
     def print_tree(self) -> None:
-        """Print B+ Tree level by level and show the leaf linked list."""
+        """Print B+ Tree levels and the bottom-level leaf linked list."""
         print("\n--- Current B+ Tree ---")
         level = [self.root]
         depth = 0
@@ -158,7 +171,7 @@ class BPlusTree:
             level = next_level
             depth += 1
 
-        # Traverse leaf linked list from leftmost leaf.
+        # Walk the leaf chain from leftmost leaf using `.next`.
         leaf = self.root
         while not leaf.is_leaf:
             leaf = leaf.children[0]
@@ -171,6 +184,7 @@ class BPlusTree:
 
 def main() -> None:
     bpt = BPlusTree(order=4)
+    # Sequence triggers multiple leaf splits and an internal node split.
     keys = [10, 20, 5, 6, 12, 30, 7, 17, 25, 35]
 
     for k in keys:
